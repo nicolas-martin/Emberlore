@@ -10,6 +10,12 @@ Camp Chair: Critical strike chance with all spells and attacks increased by 2%.
 
 Tier 2 and 3 objects (Anvil, Field Guide, Fishing Hut...) show the benefit of their tier 1 object, which they also give. Whenever you have the Camp Benefits buff, Emberlore reads its exact wording and uses it from then on.
 
+## Screenshots
+
+![Lodestone at a campfire](media/screenshots/lodestone.png)
+
+![Incense Candle tooltip](media/screenshots/incense-candle.png) ![Enchanted Lute tooltip](media/screenshots/enchanted-lute.png)
+
 ## Camp items
 
 Every item Emberlore recognises, the spell it casts when placed, and the line it adds to the tooltip. Flat values are lower below level 60; the percentages are the same at every level. Campfire kits, Engineering bots and workbench, Cookie's Feast and the Iron Oven give no camp benefit, so they get no line.
