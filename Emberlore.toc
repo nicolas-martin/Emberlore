@@ -3,5 +3,7 @@
 ## Notes: Shows the buff each WoW: Forever camp item gives, right in its tooltip.
 ## Author: Martinni
 ## Version: 1.0.0
+## IconTexture: Interface\AddOns\Emberlore\media\icon
+## SavedVariables: EmberloreDB
 
 Emberlore.lua

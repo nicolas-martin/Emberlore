@@ -1,145 +1,201 @@
--- Emberlore: shows the buff a WoW: Forever camp item gives, in its tooltip.
--- Values are level 60 values; most of them scale down at lower levels.
+-- Emberlore: one line on camp items and placed camp objects with the camp benefit they give,
+-- worded like the game's "Camp Benefits" buff and scaled to your level.
 
 local issecret = issecretvalue or function() return false end
 
--- Tier 1 buff of each profession. Higher-tier items keep it.
-local BUFFS = {
-    ["Alchemy"]        = { "29 mana every 5 sec", "Blessing of Wisdom", true },
-    ["Blacksmithing"]  = { "+34 Strength", "Strength of Earth Totem", true },
-    ["Enchanting"]     = { "+13 all stats, +308 armor, +22 all resistances", "Mark of the Wild", true },
-    ["First Aid"]      = { "+56 Stamina", "Power Word: Fortitude", true },
-    ["Fishing"]        = { "+8% all stats", "Blessing of Kings" },
-    ["Herbalism"]      = { "+25 Intellect", "Arcane Intellect", true },
-    ["Mining"]         = { "+90 melee attack power", "Blessing of Might", true },
-    ["Skinning"]       = { "+2% critical strike chance", "Moonkin Aura / Leader of the Pack" },
-    ["Tailoring"]      = { "+32 Spirit", "Divine Spirit", true },
-    ["Leatherworking"] = { "Rested XP up to 5% of a level (only if you have none), once per hour" },
-}
-
--- name, profession, tier, use-spell IDs, extra effect, item IDs, generic name
-local OBJECTS = {
-    { "Mana Well", "Alchemy", 1, { 1230564 } },
-    { "Fermenter", "Alchemy", 2, { 1263005 }, "Workstation for some Alchemy recipes" },
-    { "Alchemy Laboratory", "Alchemy", 3, { 1263078 }, "Workstation for some Alchemy recipes" },
-    { "Sharpening Wheel", "Blacksmithing", 1, { 1230171 } },
-    { "Anvil", "Blacksmithing", 2, { 1263041 }, "Anvil for Blacksmithing plans", nil, true },
-    { "Master Forge", "Blacksmithing", 3, { 1263073 }, "Workstation for many Blacksmithing plans" },
-    { "Enchanted Lute", "Enchanting", 1, { 1230643 } },
-    { "Arcane Salvager", "Enchanting", 2, { 1263056 }, "Better disenchanting" },
-    { "Arcane Forge", "Enchanting", 3, { 1263082 }, "Workstation for some Enchanting formulas" },
-    { "Reagent Bot", "Engineering", 1, { 1230656 }, "No buff: vendor with class reagents and profession supplies" },
-    { "Repair Bot", "Engineering", 2, { 1263034 }, "No buff: repairs, reagents and selling for everyone at camp" },
-    { "Anarchist's Workbench", "Engineering", 3, { 1263083 }, "No buff: workstation for some Engineering schematics" },
-    { "Camp Tent", "Leatherworking", 1, { 1229432 } },
-    { "Tanning Rack", "Leatherworking", 2, { 1263031 }, "Workstation for many Leatherworking patterns", nil, true },
-    { "Sewing Machine", "Leatherworking", 3, { 1263079 }, "Workstation for many Leatherworking patterns" },
-    { "Faction Banner", "Tailoring", 1, { 1229504, 1263425 } },
-    { "Spinning Wheel", "Tailoring", 2, { 1263032 }, "Workstation for many Tailoring recipes", nil, true },
-    { "Loom", "Tailoring", 3, { 1263080 }, "Workstation for many Tailoring recipes", nil, true },
-    { "Incense Candle", "Herbalism", 1, { 1229705 } },
-    { "Greenhouse", "Herbalism", 2, { 1262980 }, "Grows herbs from seeds you plant" },
-    { "Seed Hybridizer", "Herbalism", 3, { 1263070 }, "Multiplies seeds or turns them into rarer ones" },
-    { "Lodestone", "Mining", 1, { 1230161 } },
-    { "Rock Garden", "Mining", 2, { 1262975 }, "Slowly spawns a common mining node" },
-    { "Molten Foundry", "Mining", 3, { 1263071 }, "Needed for Smelt Heavy Thorium" },
-    { "Camp Chair", "Skinning", 1, { 1229517 } },
-    { "Field Guide", "Skinning", 2, { 1262985 }, "Read it to learn Track Beasts" },
-    { "Trapper's Workbench", "Skinning", 3, { 1262982 }, "Workbench with a trap" },
-    { "Cookie's Feast", "Cooking", 2, { 1262978 }, "Stamina food for everyone at camp" },
-    { "Iron Oven", "Cooking", 3, { 1263067 }, "Workstation for advanced Cooking recipes" },
-    { "First Aid Kit", "First Aid", 1, { 1230117 } },
-    { "Toxin Study", "First Aid", 2, { 1262996 }, "Healing potions and anti-venom" },
-    { "Plague Doctor's Laboratory", "First Aid", 3, { 1263001 }, "Healing potions and poultices" },
-    { "Fish Bowl", "Fishing", 1, { 1229745 } },
-    { "Fishing Rack", "Fishing", 2, { 1262990 }, "Uncommon fish nearby for 1 hr, plus lures" },
-    { "Fishing Hut", "Fishing", 3, { 1262998 }, "Rare fish nearby for 1 hr, plus lures" },
-    { "Basic Campfire Kit", "Cooking", 0, { 818 }, "3 camp item slots", { 279981 } },
-    { "Journeyman Campfire Kit", "Cooking", 0, { 1283400 }, "5 camp item slots", { 279961 } },
-    { "Expert Campfire Kit", "Cooking", 0, { 1291341 }, "10 camp item slots", { 279974 } },
-}
-
-local bySpell, byItem, byName = {}, {}, {}
-for _, o in ipairs(OBJECTS) do
-    local e = { name = o[1], prof = o[2], tier = o[3], extra = o[5], generic = o[7] }
-    for _, id in ipairs(o[4]) do bySpell[id] = e end
-    for _, id in ipairs(o[6] or {}) do byItem[id] = e end
-    byName[o[1]:lower()] = e
+-- Value at a level: steps are { belowLevel, value }, last is the max value (from the game's spell data)
+local function at(level, steps, max)
+    for _, s in ipairs(steps) do
+        if level < s[1] then return s[2] end
+    end
+    return max
 end
-byName["basic campfire"] = byName["basic campfire kit"]
-byName["journeyman campfire"] = byName["journeyman campfire kit"]
-byName["expert campfire"] = byName["expert campfire kit"]
 
-local GOLD, GREEN, GREY = { 1, 0.82, 0 }, { 0.2, 1, 0.2 }, { 0.6, 0.6, 0.6 }
+local BENEFITS = {
+    ["Mana Well"] = function(l)
+        return ("Regenerate %d mana every 5 sec."):format(at(l, { { 24, 10 }, { 34, 15 }, { 44, 20 }, { 54, 24 } }, 29))
+    end,
+    ["Sharpening Wheel"] = function(l)
+        return ("Strength increased by %d."):format(at(l, { { 24, 6 }, { 38, 11 }, { 52, 20 } }, 34))
+    end,
+    ["Enchanted Lute"] = function(l)
+        local armor = at(l, { { 10, 28 }, { 20, 71 }, { 30, 114 }, { 40, 163 }, { 50, 211 }, { 60, 260 } }, 308)
+        return ("Armor increased by %d, all stats by 13 and all resistances by 22."):format(armor)
+    end,
+    ["Incense Candle"] = function(l)
+        return ("Intellect increased by %d."):format(at(l, { { 14, 2 }, { 28, 6 }, { 42, 12 }, { 56, 18 } }, 25))
+    end,
+    ["Lodestone"] = function(l)
+        return ("Melee attack power increased by %d."):format(at(l, { { 12, 12 }, { 22, 20 }, { 32, 32 }, { 42, 49 }, { 52, 67 } }, 90))
+    end,
+    ["First Aid Kit"] = function(l)
+        return ("Stamina increased by %d."):format(at(l, { { 12, 3 }, { 24, 8 }, { 36, 21 }, { 48, 34 }, { 60, 45 } }, 56))
+    end,
+    ["Faction Banner"] = function(l)
+        return ("Spirit increased by %d."):format(at(l, { { 40, 14 }, { 50, 19 }, { 60, 27 } }, 32))
+    end,
+    ["Camp Chair"] = function() return "Critical strike chance with all spells and attacks increased by 2%." end,
+    ["Fish Bowl"] = function() return "Stats increased by 8%." end,
+    ["Camp Tent"] = function() return "Rested experience increased to 5% of a level." end,
+}
 
-local function addLines(tt, e)
-    tt:AddLine(" ")
-    if e.tier == 0 then
-        tt:AddLine("Campfire: " .. e.extra, GOLD[1], GOLD[2], GOLD[3])
-        tt:AddLine("Sit 1 min at it to get every placed camp item's buff (1 hr)", GREY[1], GREY[2], GREY[3], true)
-        return
-    end
-    tt:AddLine(("Camp item: %s, tier %d"):format(e.prof, e.tier), GOLD[1], GOLD[2], GOLD[3])
-    local b = BUFFS[e.prof]
-    if b then
-        tt:AddLine("Buff (1 hr): " .. b[1], GREEN[1], GREEN[2], GREEN[3], true)
-        if b[3] then tt:AddLine("Level 60 value, less at lower levels", GREY[1], GREY[2], GREY[3]) end
-        if b[2] then tt:AddLine("Doesn't stack with " .. b[2], GREY[1], GREY[2], GREY[3], true) end
-    end
-    if e.extra then
-        tt:AddLine((b and "Also: " or "") .. e.extra, 1, 1, 1, true)
+-- benefit = { item IDs (tiers 1-3), names of the items and placed objects }
+-- Names marked * also exist in towns, so they only count near a camp.
+local SOURCES = {
+    ["Mana Well"]        = { { 279956, 279970, 279990 }, { "Mana Well", "Fermenter", "Alchemy Laboratory" } },
+    ["Sharpening Wheel"] = { { 279944, 279988, 279955 }, { "Sharpening Wheel", "*Anvil", "Master Forge" } },
+    ["Enchanted Lute"]   = { { 279976, 279985, 279987 }, { "Enchanted Lute", "Arcane Salvager", "Arcane Forge" } },
+    ["Incense Candle"]   = { { 279962, 279964, 279947 }, { "Incense Candle", "Greenhouse", "Seed Hybridizer" } },
+    ["Camp Tent"]        = { { 279978, 279941, 279945 }, { "Camp Tent", "*Tent", "*Tanning Rack", "Sewing Machine" } },
+    ["Lodestone"]        = { { 279960, 279948, 279952 }, { "Lodestone", "Rock Garden", "Molten Foundry" } },
+    ["Camp Chair"]       = { { 279979, 279969, 279938 }, { "Camp Chair", "*Chair", "Field Guide", "Trapper's Workbench" } },
+    ["Faction Banner"]   = { { 279972, 279973, 279943, 279959 }, { "Faction Banner", "Horde Banner", "Alliance Banner", "*Spinning Wheel", "*Loom" } },
+    ["First Aid Kit"]    = { { 279968, 279940, 279951 }, { "First Aid Kit", "Toxin Study", "Plague Doctor's Laboratory" } },
+    ["Fish Bowl"]        = { { 279967, 279965, 279966 }, { "Fish Bowl", "Fishing Rack", "Fishing Hut" } },
+}
+
+local byItem, byName, generic = {}, {}, {}
+for benefit, src in pairs(SOURCES) do
+    for _, id in ipairs(src[1]) do byItem[id] = benefit end
+    for _, n in ipairs(src[2]) do
+        local isGeneric = n:sub(1, 1) == "*"
+        if isGeneric then n = n:sub(2) end
+        byName[n:lower()] = benefit
+        generic[n:lower()] = isGeneric or nil
     end
 end
 
-local function itemSpellID(itemID)
-    local f = (C_Item and C_Item.GetItemSpell) or GetItemSpell
-    if not f or not itemID then return nil end
-    local ok, _, spellID = pcall(f, itemID)
-    if ok and spellID and not issecret(spellID) then return spellID end
+EmberloreDB = EmberloreDB or {}
+local learned = {} -- exact lines read from your Camp Benefits buff: benefit -> { text, level }
+local nearCamp = false
+
+local function level()
+    local l = UnitLevel and UnitLevel("player")
+    if type(l) ~= "number" or issecret(l) then return 60 end
+    return l
+end
+
+local function line(benefit)
+    local l, saved = level(), learned[benefit]
+    local text = (saved and saved.level == l and saved.text) or BENEFITS[benefit](l)
+    return benefit .. ": " .. text
+end
+
+local function addLine(tt, benefit)
+    if tt.emberloreDone then return end
+    tt.emberloreDone = true
+    tt:AddLine(line(benefit), 0.1, 1, 0.1, true)
 end
 
 local debug, lastDebug = false, nil
+
+local function forName(name)
+    if type(name) ~= "string" or issecret(name) then return nil end
+    local key = name:lower()
+    local b = byName[key]
+    if b and generic[key] and not (nearCamp or not (IsResting and IsResting())) then return nil end
+    return b
+end
+
 local T = Enum and Enum.TooltipDataType or {}
 
 local function onTooltip(tt, data)
     if not data or (tt.IsForbidden and tt:IsForbidden()) then return end
     local id = data.id
     if issecret(id) then id = nil end
-    local line = data.lines and data.lines[1]
-    local name = line and line.leftText
-    if issecret(name) or type(name) ~= "string" then name = nil end
-
-    local e
-    if data.type == T.Item then
-        local spellID = itemSpellID(id)
-        if debug and id and id ~= lastDebug then
-            lastDebug = id
-            print(("Emberlore: %s item %s, use spell %s"):format(name or "?", tostring(id), tostring(spellID)))
-        end
-        e = (id and byItem[id]) or (spellID and bySpell[spellID]) or (name and byName[name:lower()])
-    elseif data.type == T.Spell then
-        e = id and bySpell[id]
-    elseif name then
-        -- World objects and NPCs (placed camp items): skip names shared with town workstations
-        local x = byName[name:lower()]
-        if x and not x.generic then e = x end
+    local first = data.lines and data.lines[1]
+    local name = first and first.leftText
+    if issecret(name) then name = nil end
+    if debug and (id or name) ~= lastDebug then
+        lastDebug = id or name
+        print(("Emberlore: %s (type %s, id %s)"):format(tostring(name), tostring(data.type), tostring(id)))
     end
-    if e then addLines(tt, e) end
+    local benefit
+    if data.type == T.Item then
+        benefit = (id and byItem[id]) or forName(name)
+    elseif data.type ~= T.Spell then
+        benefit = forName(name)
+    end
+    if benefit then addLine(tt, benefit) end
 end
+
+-- Read the exact wording of each benefit from your own Camp Benefits buff
+local function readCampBuff()
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    nearCamp = false
+    for i = 1, 40 do
+        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+        if not aura then break end
+        local n = aura.name
+        if type(n) == "string" and not issecret(n) and n:find("Camp") then
+            nearCamp = true
+            if n == "Camp Benefits" and C_TooltipInfo and C_TooltipInfo.GetUnitBuffByAuraInstanceID then
+                local info = C_TooltipInfo.GetUnitBuffByAuraInstanceID("player", aura.auraInstanceID)
+                for _, ln in ipairs(info and info.lines or {}) do
+                    local txt = ln.leftText
+                    if type(txt) == "string" and not issecret(txt) then
+                        local b, rest = txt:match("^(.-):%s*(.+)$")
+                        if b and BENEFITS[b] then
+                            learned[b] = { text = rest, level = level() }
+                        end
+                    end
+                end
+                EmberloreDB.learned = learned
+            end
+        end
+    end
+end
+
+local f = CreateFrame("Frame")
+f:RegisterEvent("ADDON_LOADED")
+f:RegisterEvent("PLAYER_ENTERING_WORLD")
+pcall(f.RegisterUnitEvent, f, "UNIT_AURA", "player")
+f:SetScript("OnEvent", function(_, event, arg)
+    if event == "ADDON_LOADED" then
+        if arg == "Emberlore" then
+            EmberloreDB = EmberloreDB or {}
+            learned = EmberloreDB.learned or {}
+        end
+        return
+    end
+    pcall(readCampBuff)
+end)
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
     local function handler(tt, data) pcall(onTooltip, tt, data) end
     if TooltipDataProcessor.AllTypes then
         TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes, handler)
     else
-        for _, k in ipairs({ "Item", "Spell", "Object", "Unit" }) do
+        for _, k in ipairs({ "Item", "Object", "Unit" }) do
             if T[k] then TooltipDataProcessor.AddTooltipPostCall(T[k], handler) end
         end
     end
 end
 
+-- World objects (like the placed Chair) may not go through the tooltip data processor
+if GameTooltip then
+    GameTooltip:HookScript("OnTooltipCleared", function(tt) tt.emberloreDone = nil end)
+    GameTooltip:HookScript("OnShow", function(tt)
+        if tt.emberloreDone then return end
+        pcall(function()
+            local fs = _G.GameTooltipTextLeft1
+            local name = fs and fs:GetText()
+            local benefit = forName(name)
+            if debug and name ~= lastDebug and type(name) == "string" and not issecret(name) then
+                lastDebug = name
+                print(("Emberlore: %s (shown)"):format(name))
+            end
+            if benefit then
+                addLine(tt, benefit)
+                tt:Show()
+            end
+        end)
+    end)
+end
+
 SLASH_EMBERLORE1 = "/emberlore"
 SlashCmdList.EMBERLORE = function()
     debug, lastDebug = not debug, nil
-    print("Emberlore: debug " .. (debug and "on (hover items to print their IDs)" or "off"))
+    print("Emberlore: debug " .. (debug and "on (hover things to print their names and IDs)" or "off"))
 end
